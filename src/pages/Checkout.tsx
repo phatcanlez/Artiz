@@ -116,6 +116,11 @@ const Checkout: React.FC = () => {
           OrderDescription: `Don hang ${order.orderInvoiceNumber}`,
           PaymentMethod: "BANK_TRANSFER",
         });
+        // Chế độ demo (mock): checkoutUrl là trang nội bộ → chuyển thẳng, không submit form sang SePay.
+        if (sepay.checkoutUrl.startsWith("/")) {
+          window.location.assign(sepay.checkoutUrl);
+          return;
+        }
         // Thứ tự input PHẢI đúng form doc SePay. Nếu có payment_method thì nằm sau operation.
         const formFieldOrder = ["merchant", "currency", "order_amount", "operation", "payment_method", "order_description", "order_invoice_number", "customer_id", "success_url", "error_url", "cancel_url", "signature"];
         const form = document.createElement("form");

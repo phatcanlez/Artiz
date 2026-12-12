@@ -1,3 +1,5 @@
+import { initMockBackend, mockFetch } from "./mockBackend";
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -159,7 +161,16 @@ function getApiBaseUrl(): string {
   return env?.VITE_API_URL ?? "http://localhost:5050";
 }
 
-// NOTE: Dự án đã chuyển sang dùng API thật từ BE. Không còn dùng mock cache trong FE.
+/**
+ * Chế độ demo: khi VITE_USE_MOCK=true, mọi request được trả lời bởi backend giả lập trong trình duyệt
+ * (src/lib/mockBackend.ts) thay vì gọi BE thật. Tắt bằng VITE_USE_MOCK=false (xem file .env).
+ */
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
+
+if (USE_MOCK) initMockBackend();
+
+const http = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
+  USE_MOCK ? mockFetch(input, init) : fetch(input, init);
 
 class ApiClient {
   private getAuthToken(): string | null {
@@ -168,7 +179,7 @@ class ApiClient {
 
   // Auth endpoints — gọi API backend thật
   async login(credentials: LoginRequest): Promise<AuthResponse> {
-    const res = await fetch(`${getApiBaseUrl()}/api/auth/login`, {
+    const res = await http(`${getApiBaseUrl()}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(credentials),
@@ -181,7 +192,7 @@ class ApiClient {
   }
 
   async register(data: RegisterRequest): Promise<AuthResponse> {
-    const res = await fetch(`${getApiBaseUrl()}/api/auth/register`, {
+    const res = await http(`${getApiBaseUrl()}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -197,7 +208,7 @@ class ApiClient {
   async createOrder(data: CreateOrderRequest): Promise<CreateOrderResponse> {
     const token = this.getAuthToken();
     if (!token) throw new Error("Bạn cần đăng nhập để đặt hàng");
-    const res = await fetch(`${getApiBaseUrl()}/api/orders`, {
+    const res = await http(`${getApiBaseUrl()}/api/orders`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -220,7 +231,7 @@ class ApiClient {
 
   /** Tạo thông tin checkout SePay (BE ký, FE nhận CheckoutUrl + Fields để submit form). */
   async createSePayCheckout(data: SePayCheckoutRequest): Promise<SePayCheckoutResponse> {
-    const res = await fetch(`${getApiBaseUrl()}/api/payments/sepay/checkout`, {
+    const res = await http(`${getApiBaseUrl()}/api/payments/sepay/checkout`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -236,7 +247,7 @@ class ApiClient {
   async createSePayCheckoutForOrder(orderId: number): Promise<SePayCheckoutResponse> {
     const token = this.getAuthToken();
     if (!token) throw new Error("Bạn cần đăng nhập");
-    const res = await fetch(`${getApiBaseUrl()}/api/payments/sepay/checkout/order/${orderId}`, {
+    const res = await http(`${getApiBaseUrl()}/api/payments/sepay/checkout/order/${orderId}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -263,7 +274,7 @@ class ApiClient {
   async getMyOrders(): Promise<OrderDto[]> {
     const token = this.getAuthToken();
     if (!token) throw new Error("Bạn cần đăng nhập");
-    const res = await fetch(`${getApiBaseUrl()}/api/orders/my`, {
+    const res = await http(`${getApiBaseUrl()}/api/orders/my`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 401) {
@@ -278,7 +289,7 @@ class ApiClient {
   async getOrder(id: number): Promise<OrderDto> {
     const token = this.getAuthToken();
     if (!token) throw new Error("Bạn cần đăng nhập");
-    const res = await fetch(`${getApiBaseUrl()}/api/orders/${id}`, {
+    const res = await http(`${getApiBaseUrl()}/api/orders/${id}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 401) {
@@ -327,7 +338,7 @@ class ApiClient {
     const form = new FormData();
     form.append("file", file);
 
-    const res = await fetch(`${getApiBaseUrl()}/api/tools/optimate`, {
+    const res = await http(`${getApiBaseUrl()}/api/tools/optimate`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: form,
@@ -364,7 +375,7 @@ class ApiClient {
     if (!token) throw new Error("Bạn cần đăng nhập");
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch(`${getApiBaseUrl()}/api/storage/upload/image?folder=products`, {
+    const res = await http(`${getApiBaseUrl()}/api/storage/upload/image?folder=products`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: form,
@@ -387,7 +398,7 @@ class ApiClient {
     if (!token) throw new Error("Bạn cần đăng nhập");
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch(`${getApiBaseUrl()}/api/storage/upload/image?folder=blog`, {
+    const res = await http(`${getApiBaseUrl()}/api/storage/upload/image?folder=blog`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: form,
@@ -410,7 +421,7 @@ class ApiClient {
     if (!token) throw new Error("Bạn cần đăng nhập");
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch(`${getApiBaseUrl()}/api/storage/upload/3d?folder=models`, {
+    const res = await http(`${getApiBaseUrl()}/api/storage/upload/3d?folder=models`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: form,
@@ -432,13 +443,13 @@ class ApiClient {
     const url = new URL(`${getApiBaseUrl()}/api/products`);
     url.searchParams.set("lite", "true");
     if (search) url.searchParams.set("search", search);
-    const res = await fetch(url.toString());
+    const res = await http(url.toString());
     if (!res.ok) throw new Error("Không thể tải danh sách sản phẩm");
     return res.json() as Promise<Product[]>;
   }
 
   async getProduct(id: number): Promise<Product> {
-    const res = await fetch(`${getApiBaseUrl()}/api/products/${id}`);
+    const res = await http(`${getApiBaseUrl()}/api/products/${id}`);
     if (res.status === 404) throw new Error("Không tìm thấy sản phẩm");
     if (!res.ok) throw new Error("Không thể tải thông tin sản phẩm");
     return res.json() as Promise<Product>;
@@ -455,7 +466,7 @@ class ApiClient {
       (headers as any).Authorization = `Bearer ${token}`;
     }
     const path = endpoint.startsWith("/api") ? endpoint : `/api${endpoint.startsWith("/") ? endpoint : "/" + endpoint}`;
-    const res = await fetch(`${getApiBaseUrl()}${path}`, {
+    const res = await http(`${getApiBaseUrl()}${path}`, {
       ...options,
       headers,
     });

@@ -106,6 +106,11 @@ const Account: React.FC = () => {
   };
 
   const submitSePayForm = (checkoutUrl: string, fields: Record<string, string>) => {
+    // Chế độ demo (mock): checkoutUrl là trang nội bộ → chuyển thẳng, không submit form sang SePay.
+    if (checkoutUrl.startsWith("/")) {
+      window.location.assign(checkoutUrl);
+      return;
+    }
     // Thứ tự input theo doc SePay (có payment_method).
     const formFieldOrder = [
       "merchant",

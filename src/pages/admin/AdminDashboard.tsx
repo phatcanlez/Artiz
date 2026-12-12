@@ -138,6 +138,7 @@ const AdminDashboard: React.FC = () => {
                 <CartesianGrid stroke="#1f2937" strokeDasharray="4 4" />
                 <XAxis dataKey="name" stroke="#9ca3af" />
                 <YAxis
+                  yAxisId="revenue"
                   stroke="#9ca3af"
                   tickFormatter={(v) =>
                     v >= 1_000_000
@@ -145,9 +146,17 @@ const AdminDashboard: React.FC = () => {
                       : v.toLocaleString("vi-VN")
                   }
                 />
+                {/* Trục phải cho số đơn — tránh bị dẹp sát đáy khi chung trục với doanh thu (hàng triệu) */}
+                <YAxis
+                  yAxisId="orders"
+                  orientation="right"
+                  stroke="#9ca3af"
+                  allowDecimals={false}
+                />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <ChartLegend content={<ChartLegendContent />} />
                 <Line
+                  yAxisId="revenue"
                   type="monotone"
                   dataKey="revenue"
                   stroke="var(--color-revenue)"
@@ -155,6 +164,7 @@ const AdminDashboard: React.FC = () => {
                   dot={{ r: 3 }}
                 />
                 <Line
+                  yAxisId="orders"
                   type="monotone"
                   dataKey="orders"
                   stroke="var(--color-orders)"
